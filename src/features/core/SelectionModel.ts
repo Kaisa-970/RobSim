@@ -1,4 +1,5 @@
 import type { IEventBus } from '@/engine/scene/EventBus.ts'
+import { SelectionEvents } from '@/shared/types/EventTypes.ts'
 
 export class SelectionModel {
   private readonly _selected = new Set<string>()
@@ -52,7 +53,7 @@ export class SelectionModel {
   }
 
   private _notify(added: string[], removed: string[]): void {
-    this._eventBus.emit('selection:changed', {
+    this._eventBus.emit(SelectionEvents.CHANGED, {
       selected: this._selected,
       added,
       removed,

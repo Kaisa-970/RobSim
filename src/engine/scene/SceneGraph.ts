@@ -1,5 +1,6 @@
 import { SceneNode } from './SceneNode.ts'
 import type { IEventBus } from './EventBus.ts'
+import { SceneEvents } from '@/shared/types/EventTypes.ts'
 
 export class SceneGraph {
   readonly root: SceneNode
@@ -22,7 +23,7 @@ export class SceneGraph {
 
     parent.addChild(node)
     this._nodesById.set(node.id, node)
-    this._eventBus.emit('scene:node-added', { node })
+    this._eventBus.emit(SceneEvents.NODE_ADDED, { node })
 
     return node
   }
@@ -39,7 +40,7 @@ export class SceneGraph {
       node.parent.removeChild(node)
     }
 
-    this._eventBus.emit('scene:node-removed', { node })
+    this._eventBus.emit(SceneEvents.NODE_REMOVED, { node })
     node.dispose()
   }
 
@@ -48,7 +49,7 @@ export class SceneGraph {
   }
 
   notifyChanged(node: SceneNode, property: string): void {
-    this._eventBus.emit('scene:node-changed', { node, property })
+    this._eventBus.emit(SceneEvents.NODE_CHANGED, { node, property })
   }
 
   traverse(callback: (node: SceneNode) => void): void {

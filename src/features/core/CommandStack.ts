@@ -1,4 +1,5 @@
 import type { IEventBus } from '@/engine/scene/EventBus.ts'
+import { CommandEvents } from '@/shared/types/EventTypes.ts'
 
 export interface ICommand {
   readonly label: string
@@ -20,7 +21,7 @@ export class CommandStack {
     cmd.execute()
     this._undoStack.push(cmd)
     this._redoStack.length = 0
-    this._eventBus.emit('command:executed', { command: cmd })
+    this._eventBus.emit(CommandEvents.EXECUTED, { command: cmd })
   }
 
   undo(): void {
@@ -28,7 +29,7 @@ export class CommandStack {
     if (!cmd) return
     cmd.undo()
     this._redoStack.push(cmd)
-    this._eventBus.emit('command:undone', { command: cmd })
+    this._eventBus.emit(CommandEvents.UNDONE, { command: cmd })
   }
 
   redo(): void {
@@ -36,7 +37,7 @@ export class CommandStack {
     if (!cmd) return
     cmd.execute()
     this._undoStack.push(cmd)
-    this._eventBus.emit('command:redone', { command: cmd })
+    this._eventBus.emit(CommandEvents.REDONE, { command: cmd })
   }
 
   canUndo(): boolean {

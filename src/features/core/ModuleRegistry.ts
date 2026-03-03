@@ -1,6 +1,7 @@
 import type { IModule } from './IModule.ts'
 import type { FeatureServices } from './FeatureServices.ts'
 import type { IEventBus } from '@/engine/scene/EventBus.ts'
+import { ModuleEvents } from '@/shared/types/EventTypes.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
 
 const log = createLogger('ModuleRegistry')
@@ -127,6 +128,6 @@ export class ModuleRegistry {
     entry.status = 'error'
     entry.error = error
     log.error(`Module ${phase} failed: ${moduleId}`, error)
-    this._eventBus.emit('module:error', { moduleId, error })
+    this._eventBus.emit(ModuleEvents.ERROR, { moduleId, error })
   }
 }
