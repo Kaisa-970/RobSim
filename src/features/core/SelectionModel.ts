@@ -54,7 +54,7 @@ export class SelectionModel {
 
   private _notify(added: string[], removed: string[]): void {
     this._eventBus.emit(SelectionEvents.CHANGED, {
-      selected: this._selected,
+      selected: new Set(this._selected),
       added,
       removed,
     })

@@ -52,8 +52,12 @@ export class EventBus implements IEventBus {
   emit(event: string, data: unknown): void {
     const handlers = this._handlers.get(event)
     if (!handlers) return
-    for (const handler of handlers) {
-      handler(data)
+    for (const handler of [...handlers]) {
+      try {
+        handler(data)
+      } catch (e) {
+        console.error(`[EventBus] Handler error on "${event}":`, e)
+      }
     }
   }
 

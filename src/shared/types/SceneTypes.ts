@@ -1,4 +1,4 @@
-import type { Disposable } from '../utils/disposable.ts'
+import type { Disposable } from '@/shared/utils/disposable.ts'
 
 export interface Vector3 {
   x: number

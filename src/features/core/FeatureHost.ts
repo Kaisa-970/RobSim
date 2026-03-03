@@ -1,7 +1,7 @@
 import type { Engine } from '@/engine/Engine.ts'
 import type { IModule } from './IModule.ts'
 import type { FeatureServices } from './FeatureServices.ts'
-import { ModuleRegistry } from './ModuleRegistry.ts'
+import { ModuleRegistry, ModuleStatus } from './ModuleRegistry.ts'
 import { CommandStack } from './CommandStack.ts'
 import { SelectionModel } from './SelectionModel.ts'
 import { ToolState } from './ToolState.ts'
@@ -31,7 +31,11 @@ export class FeatureHost {
 
     for (const module of this._registry.getAllModules()) {
       await this._registry.install(module.id, services)
-      await this._registry.activate(module.id)
+      if (this._registry.getStatus(module.id) === ModuleStatus.INSTALLED) {
+        await this._registry.activate(module.id)
+      } else {
+        log.warn(`Skipping activate for "${module.id}" (status: ${this._registry.getStatus(module.id)})`)
+      }
     }
 
     log.info('FeatureHost mounted')

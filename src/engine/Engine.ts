@@ -1,11 +1,11 @@
-import { EventBus } from './scene/EventBus.ts'
-import { SceneGraph } from './scene/SceneGraph.ts'
-import { ComponentRegistry } from './scene/ComponentRegistry.ts'
-import type { IRenderer } from './renderer/IRenderer.ts'
-import type { IPhysicsEngine } from './physics/IPhysicsEngine.ts'
-import type { IInputManager } from './input/IInputManager.ts'
-import type { IAssetManager } from './assets/IAssetManager.ts'
-import type { IEngineExtension } from './extensions/IEngineExtension.ts'
+import { EventBus } from '@/engine/scene/EventBus.ts'
+import { SceneGraph } from '@/engine/scene/SceneGraph.ts'
+import { ComponentRegistry } from '@/engine/scene/ComponentRegistry.ts'
+import type { IRenderer } from '@/engine/renderer/IRenderer.ts'
+import type { IPhysicsEngine } from '@/engine/physics/IPhysicsEngine.ts'
+import type { IInputManager } from '@/engine/input/IInputManager.ts'
+import type { IAssetManager } from '@/engine/assets/IAssetManager.ts'
+import type { IEngineExtension } from '@/engine/extensions/IEngineExtension.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
 
 const log = createLogger('Engine')
@@ -101,6 +101,10 @@ export class Engine {
     this._physics?.dispose()
     this._input?.dispose()
     this._assets?.dispose()
+    this._renderer = null
+    this._physics = null
+    this._input = null
+    this._assets = null
     this.sceneGraph.dispose()
     this.eventBus.dispose()
     log.info('Engine disposed')

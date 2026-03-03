@@ -6,7 +6,16 @@ import { createLogger } from '@/shared/utils/logger.ts'
 
 const log = createLogger('ModuleRegistry')
 
-export type ModuleStatus = 'registered' | 'installed' | 'active' | 'inactive' | 'disposed' | 'error'
+export const ModuleStatus = {
+  REGISTERED: 'registered',
+  INSTALLED:  'installed',
+  ACTIVE:     'active',
+  INACTIVE:   'inactive',
+  DISPOSED:   'disposed',
+  ERROR:      'error',
+} as const
+
+export type ModuleStatus = typeof ModuleStatus[keyof typeof ModuleStatus]
 
 interface ModuleEntry {
   module: IModule
@@ -14,11 +23,11 @@ interface ModuleEntry {
   error?: Error
 }
 
-const VALID_TRANSITIONS: Record<string, ModuleStatus[]> = {
-  registered: ['installed'],
-  installed:  ['active', 'disposed'],
-  active:     ['inactive'],
-  inactive:   ['active', 'disposed'],
+const VALID_TRANSITIONS: Partial<Record<ModuleStatus, ModuleStatus[]>> = {
+  [ModuleStatus.REGISTERED]: [ModuleStatus.INSTALLED],
+  [ModuleStatus.INSTALLED]:  [ModuleStatus.ACTIVE, ModuleStatus.DISPOSED],
+  [ModuleStatus.ACTIVE]:     [ModuleStatus.INACTIVE],
+  [ModuleStatus.INACTIVE]:   [ModuleStatus.ACTIVE, ModuleStatus.DISPOSED],
 }
 
 export class ModuleRegistry {
@@ -33,16 +42,16 @@ export class ModuleRegistry {
     if (this._modules.has(module.id)) {
       throw new Error(`Module "${module.id}" is already registered`)
     }
-    this._modules.set(module.id, { module, status: 'registered' })
+    this._modules.set(module.id, { module, status: ModuleStatus.REGISTERED })
     log.info(`Module registered: ${module.id}`)
   }
 
   async install(moduleId: string, services: FeatureServices): Promise<void> {
     const entry = this._getEntry(moduleId)
-    this._assertTransition(moduleId, entry.status, 'installed')
+    this._assertTransition(moduleId, entry.status, ModuleStatus.INSTALLED)
     try {
       await entry.module.install(services)
-      entry.status = 'installed'
+      entry.status = ModuleStatus.INSTALLED
       log.info(`Module installed: ${moduleId}`)
     } catch (e) {
       this._setError(entry, moduleId, e as Error, 'install')
@@ -51,10 +60,10 @@ export class ModuleRegistry {
 
   async activate(moduleId: string): Promise<void> {
     const entry = this._getEntry(moduleId)
-    this._assertTransition(moduleId, entry.status, 'active')
+    this._assertTransition(moduleId, entry.status, ModuleStatus.ACTIVE)
     try {
       await entry.module.activate()
-      entry.status = 'active'
+      entry.status = ModuleStatus.ACTIVE
       log.info(`Module activated: ${moduleId}`)
     } catch (e) {
       this._setError(entry, moduleId, e as Error, 'activate')
@@ -63,10 +72,10 @@ export class ModuleRegistry {
 
   async deactivate(moduleId: string): Promise<void> {
     const entry = this._getEntry(moduleId)
-    this._assertTransition(moduleId, entry.status, 'inactive')
+    this._assertTransition(moduleId, entry.status, ModuleStatus.INACTIVE)
     try {
       await entry.module.deactivate()
-      entry.status = 'inactive'
+      entry.status = ModuleStatus.INACTIVE
       log.info(`Module deactivated: ${moduleId}`)
     } catch (e) {
       this._setError(entry, moduleId, e as Error, 'deactivate')
@@ -75,15 +84,23 @@ export class ModuleRegistry {
 
   async dispose(moduleId: string): Promise<void> {
     const entry = this._getEntry(moduleId)
-    if (entry.status === 'disposed') return
-    if (entry.status === 'active') {
-      await this.deactivate(moduleId)
+    if (entry.status === ModuleStatus.DISPOSED || entry.status === ModuleStatus.REGISTERED) return
+
+    if (entry.status === ModuleStatus.ACTIVE) {
+      try {
+        await entry.module.deactivate()
+        entry.status = ModuleStatus.INACTIVE
+      } catch (e) {
+        log.error(`Module deactivate failed during dispose: ${moduleId}`, e)
+      }
     }
+
     try {
       await entry.module.dispose()
-      entry.status = 'disposed'
+      entry.status = ModuleStatus.DISPOSED
       log.info(`Module disposed: ${moduleId}`)
     } catch (e) {
+      entry.status = ModuleStatus.DISPOSED
       log.error(`Module dispose failed: ${moduleId}`, e)
     }
   }
@@ -102,7 +119,7 @@ export class ModuleRegistry {
 
   async disposeAll(): Promise<void> {
     for (const [id, entry] of this._modules) {
-      if (entry.status !== 'disposed') {
+      if (entry.status !== ModuleStatus.DISPOSED) {
         await this.dispose(id)
       }
     }
@@ -125,7 +142,7 @@ export class ModuleRegistry {
   }
 
   private _setError(entry: ModuleEntry, moduleId: string, error: Error, phase: string): void {
-    entry.status = 'error'
+    entry.status = ModuleStatus.ERROR
     entry.error = error
     log.error(`Module ${phase} failed: ${moduleId}`, error)
     this._eventBus.emit(ModuleEvents.ERROR, { moduleId, error })

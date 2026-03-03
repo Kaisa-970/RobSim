@@ -47,7 +47,7 @@ export class SceneNode {
 
   traverse(callback: (node: SceneNode) => void): void {
     callback(this)
-    for (const child of this.children) {
+    for (const child of [...this.children]) {
       child.traverse(callback)
     }
   }
@@ -61,5 +61,6 @@ export class SceneNode {
       child.dispose()
     }
     this.children.length = 0
+    this.parent = null
   }
 }

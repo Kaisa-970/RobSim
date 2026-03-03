@@ -32,15 +32,20 @@ export class SceneGraph {
     const node = this._nodesById.get(nodeId)
     if (!node || node === this.root) return
 
-    node.traverse((n) => {
-      this._nodesById.delete(n.id)
-    })
-
     if (node.parent) {
       node.parent.removeChild(node)
     }
 
-    this._eventBus.emit(SceneEvents.NODE_REMOVED, { node })
+    const removedNodes: SceneNode[] = []
+    node.traverse((n) => {
+      removedNodes.push(n)
+      this._nodesById.delete(n.id)
+    })
+
+    for (const n of removedNodes) {
+      this._eventBus.emit(SceneEvents.NODE_REMOVED, { node: n })
+    }
+
     node.dispose()
   }
 
