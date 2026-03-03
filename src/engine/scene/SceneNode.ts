@@ -25,6 +25,7 @@ export class SceneNode {
     this.transform = createDefaultTransform()
   }
 
+  /** @internal 由 SceneGraph 调用，外部请使用 SceneGraph.addNode(node, parentId)。 */
   addChild(child: SceneNode): void {
     if (child.parent) {
       child.parent.removeChild(child)
@@ -33,11 +34,25 @@ export class SceneNode {
     this.children.push(child)
   }
 
+  /** @internal 由 SceneGraph 调用，外部请使用 SceneGraph.removeNode(nodeId)。 */
   removeChild(child: SceneNode): void {
     const index = this.children.indexOf(child)
     if (index !== -1) {
       this.children.splice(index, 1)
       child.parent = null
+    }
+  }
+
+  addComponent(component: IComponent): this {
+    this.components.set(component.type, component)
+    return this
+  }
+
+  removeComponent(type: string): void {
+    const comp = this.components.get(type)
+    if (comp) {
+      comp.dispose()
+      this.components.delete(type)
     }
   }
 

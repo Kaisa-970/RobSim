@@ -14,22 +14,34 @@ export class SceneGraph {
     this._nodesById.set(this.root.id, this.root)
   }
 
-  createNode(name: string, parentId?: string): SceneNode {
+  createNode(name: string, parent?: SceneNode | string): SceneNode {
     const node = new SceneNode(name)
-    const parent = parentId ? this._nodesById.get(parentId) : this.root
-    if (!parent) {
-      throw new Error(`Parent node not found: ${parentId}`)
-    }
-
-    parent.addChild(node)
-    this._nodesById.set(node.id, node)
-    this._eventBus.emit(SceneEvents.NODE_ADDED, { node })
-
+    this._attachNode(node, parent)
     return node
   }
 
-  removeNode(nodeId: string): void {
-    const node = this._nodesById.get(nodeId)
+  /** 将已配置好组件/变换的节点加入场景，事件在挂载后才发出。 */
+  addNode(node: SceneNode, parent?: SceneNode | string): void {
+    this._attachNode(node, parent)
+  }
+
+  private _resolveParent(parent?: SceneNode | string): SceneNode {
+    if (!parent) return this.root
+    if (parent instanceof SceneNode) return parent
+    const found = this._nodesById.get(parent)
+    if (!found) throw new Error(`Parent node not found: ${parent}`)
+    return found
+  }
+
+  private _attachNode(node: SceneNode, parent?: SceneNode | string): void {
+    const parentNode = this._resolveParent(parent)
+    parentNode.addChild(node)
+    this._nodesById.set(node.id, node)
+    this._eventBus.emit(SceneEvents.NODE_ADDED, { node })
+  }
+
+  removeNode(target: SceneNode | string): void {
+    const node = target instanceof SceneNode ? target : this._nodesById.get(target)
     if (!node || node === this.root) return
 
     if (node.parent) {

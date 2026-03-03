@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { SparkRenderer } from '@sparkjsdev/spark'
 import type { IRenderer, ICameraController } from './IRenderer.ts'
+import type { IEventBus } from '@/engine/scene/EventBus.ts'
 import { ThreeCameraController } from './ThreeCameraController.ts'
+import { ThreeSceneAdapter } from './ThreeSceneAdapter.ts'
 import { RenderLoop } from './RenderLoop.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
 
@@ -12,6 +14,7 @@ export class ThreeRenderer implements IRenderer {
   private _webglRenderer!: THREE.WebGLRenderer
   private _spark!: SparkRenderer
   private _cameraController!: ThreeCameraController
+  private _sceneAdapter: ThreeSceneAdapter | null = null
   private _renderLoop: RenderLoop
 
   readonly scene = new THREE.Scene()
@@ -53,6 +56,20 @@ export class ThreeRenderer implements IRenderer {
     log.info('Renderer initialized')
   }
 
+  connectSceneGraph(eventBus: IEventBus): void {
+    this._sceneAdapter?.dispose()
+    this._sceneAdapter = new ThreeSceneAdapter(this.scene, eventBus)
+    log.info('SceneGraph connected')
+  }
+
+  start(): void {
+    this._renderLoop.start()
+  }
+
+  stop(): void {
+    this._renderLoop.stop()
+  }
+
   resize(width: number, height: number): void {
     this._webglRenderer.setSize(width, height)
     this._cameraController.resize(width / height)
@@ -66,16 +83,10 @@ export class ThreeRenderer implements IRenderer {
     return this._cameraController
   }
 
-  start(): void {
-    this._renderLoop.start()
-  }
-
-  stop(): void {
-    this._renderLoop.stop()
-  }
-
   dispose(): void {
     this._renderLoop.dispose()
+    this._sceneAdapter?.dispose()
+    this._sceneAdapter = null
     this._spark?.material?.dispose()
     this._spark?.geometry?.dispose()
     this._cameraController?.dispose()

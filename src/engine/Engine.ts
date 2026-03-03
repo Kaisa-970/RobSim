@@ -48,9 +48,11 @@ export class Engine {
 
   setRenderer(renderer: IRenderer): void {
     this._renderer = renderer
+    renderer.connectSceneGraph(this.eventBus)
     for (const ext of this._extensions) {
       ext.onRendererReady?.(renderer)
     }
+    log.info('Renderer set')
   }
 
   setPhysics(physics: IPhysicsEngine): void {
@@ -77,18 +79,27 @@ export class Engine {
 
   start(): void {
     if (this._running) return
+    if (!this._renderer) {
+      throw new Error('Renderer must be set before starting Engine')
+    }
+    this._renderer.start()
     this._running = true
     log.info('Engine started')
   }
 
   stop(): void {
     if (!this._running) return
+    this._renderer?.stop()
     this._running = false
     log.info('Engine stopped')
   }
 
   get isRunning(): boolean {
     return this._running
+  }
+
+  resize(width: number, height: number): void {
+    this._renderer?.resize(width, height)
   }
 
   dispose(): void {

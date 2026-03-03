@@ -1,4 +1,4 @@
-import type { IComponent } from '@/engine/scene/IComponent.ts'
+import { type IComponent, ComponentType } from '@/engine/scene/IComponent.ts'
 import type { SerializedComponent } from '@/shared/types/SceneTypes.ts'
 
 export interface SplatComponentData {
@@ -7,7 +7,7 @@ export interface SplatComponentData {
 
 /** 3DGS 高斯泼溅组件，持有 splat 资产 URL。 */
 export class SplatComponent implements IComponent {
-  readonly type = 'splat'
+  readonly type = ComponentType.SPLAT
   url: string
 
   constructor(data: SplatComponentData) {

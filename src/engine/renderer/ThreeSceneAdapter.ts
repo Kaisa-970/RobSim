@@ -4,6 +4,7 @@ import type { IEventBus } from '@/engine/scene/EventBus.ts'
 import type { SceneNode } from '@/engine/scene/SceneNode.ts'
 import { SceneEvents } from '@/shared/types/EventTypes.ts'
 import { DisposableStore } from '@/shared/utils/disposable.ts'
+import { ComponentType } from '@/engine/scene/IComponent.ts'
 import { SplatComponent } from './components/SplatComponent.ts'
 import { MeshComponent, MeshType, PrimitiveShape } from './components/MeshComponent.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
@@ -42,13 +43,13 @@ export class ThreeSceneAdapter {
   private _onNodeAdded(node: SceneNode): void {
     if (node.id === '__root__') return
 
-    const splatComp = node.getComponent<SplatComponent>('splat')
+    const splatComp = node.getComponent<SplatComponent>(ComponentType.SPLAT)
     if (splatComp) {
       this._createSplat(node, splatComp)
       return
     }
 
-    const meshComp = node.getComponent<MeshComponent>('mesh')
+    const meshComp = node.getComponent<MeshComponent>(ComponentType.MESH)
     if (meshComp) {
       this._createMesh(node, meshComp)
       return

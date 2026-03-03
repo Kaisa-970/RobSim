@@ -1,4 +1,4 @@
-import type { IComponent } from '@/engine/scene/IComponent.ts'
+import { type IComponent, ComponentType } from '@/engine/scene/IComponent.ts'
 import type { SerializedComponent } from '@/shared/types/SceneTypes.ts'
 
 export const MeshType = {
@@ -33,7 +33,7 @@ export interface MeshComponentData {
 
 /** 通用网格组件，支持基础几何体和外部模型（glTF / URDF）。 */
 export class MeshComponent implements IComponent {
-  readonly type = 'mesh'
+  readonly type = ComponentType.MESH
   meshType: MeshType
   url?: string
   primitive?: MeshComponentData['primitive']
