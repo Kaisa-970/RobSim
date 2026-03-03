@@ -43,6 +43,15 @@ export default function EditorApp() {
     sphere.transform.position = { x: 2, y: 0.4, z: 1 }
     engine.sceneGraph.addNode(sphere, cube)
 
+    // GLB 模型测试（公开测试资源）
+    const robot = new SceneNode('robot')
+      .addComponent(new MeshComponent({
+        meshType: MeshType.GLTF,
+        url: 'https://threejs.org/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
+      }))
+    robot.transform.position = { x: -2, y: 0, z: 0 }
+    engine.sceneGraph.addNode(robot)
+
     const onResize = () => {
       engine.resize(canvas.clientWidth, canvas.clientHeight)
     }

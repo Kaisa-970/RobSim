@@ -7,6 +7,7 @@ import { DisposableStore } from '@/shared/utils/disposable.ts'
 import { ComponentType } from '@/engine/scene/IComponent.ts'
 import { SplatComponent } from './components/SplatComponent.ts'
 import { MeshComponent, MeshType, PrimitiveShape } from './components/MeshComponent.ts'
+import { loadGLTF } from '@/engine/assets/loaders/GLTFLoaderWrapper.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
 
 const log = createLogger('ThreeSceneAdapter')
@@ -92,23 +93,50 @@ export class ThreeSceneAdapter {
   }
 
   private _createMesh(node: SceneNode, comp: MeshComponent): void {
-    let obj: THREE.Object3D
-
     if (comp.meshType === MeshType.PRIMITIVE) {
-      obj = this._createPrimitive(comp)
-    } else {
-      const placeholder = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.5, 0.5),
-        new THREE.MeshStandardMaterial({ color: 0x888888, wireframe: true }),
-      )
-      obj = placeholder
-      log.info(`Placeholder created for ${comp.meshType}: ${node.name} (loader not yet implemented)`)
+      const obj = this._createPrimitive(comp)
+      this._applyTransform(obj, node)
+      this._threeScene.add(obj)
+      this._objectMap.set(node.id, obj)
+      log.info(`Primitive created: ${node.name}`)
+      return
     }
 
-    this._applyTransform(obj, node)
-    this._threeScene.add(obj)
-    this._objectMap.set(node.id, obj)
-    log.info(`Mesh created: ${node.name}`)
+    if (comp.meshType === MeshType.GLTF && comp.url) {
+      this._createGLTF(node, comp.url)
+      return
+    }
+
+    log.warn(`Unsupported mesh type: ${comp.meshType} for node: ${node.name}`)
+  }
+
+  private _createGLTF(node: SceneNode, url: string): void {
+    const placeholder = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.5, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0x888888, wireframe: true }),
+    )
+    this._applyTransform(placeholder, node)
+    this._threeScene.add(placeholder)
+    this._objectMap.set(node.id, placeholder)
+    log.info(`Loading GLTF: ${node.name} (${url})`)
+
+    loadGLTF(url).then((result) => {
+      // 节点可能在加载期间被移除
+      if (!this._objectMap.has(node.id)) {
+        this._disposeObject3D(result.scene)
+        return
+      }
+
+      this._threeScene.remove(placeholder)
+      this._disposeObject3D(placeholder)
+
+      this._applyTransform(result.scene, node)
+      this._threeScene.add(result.scene)
+      this._objectMap.set(node.id, result.scene)
+      log.info(`GLTF loaded: ${node.name}`)
+    }).catch((e) => {
+      log.error(`GLTF load failed: ${node.name} (${url})`, e)
+    })
   }
 
   private _createPrimitive(comp: MeshComponent): THREE.Mesh {
