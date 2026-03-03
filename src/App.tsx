@@ -1,8 +1,33 @@
+import { useEffect, useRef } from 'react'
+import { runSparkSpike } from './spike/spark-test.ts'
+
 function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    let dispose: (() => void) | undefined
+
+    runSparkSpike({
+      canvas,
+      // 如有 .ply 文件放到 public/assets/ 下，取消注释以下行：
+      splatUrl: '/assets/point_cloud.ply',
+    }).then((cleanup) => {
+      dispose = cleanup
+    })
+
+    return () => {
+      dispose?.()
+    }
+  }, [])
+
   return (
-    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a2e', color: '#e0e0e0', fontFamily: 'system-ui, sans-serif' }}>
-      <h1>RobSim — Web Robot Simulation</h1>
-    </div>
+    <canvas
+      ref={canvasRef}
+      style={{ width: '100%', height: '100%', display: 'block' }}
+    />
   )
 }
 

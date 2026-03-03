@@ -1,0 +1,81 @@
+import type { Engine } from '@/engine/Engine.ts'
+import type { IModule } from './IModule.ts'
+import type { FeatureServices } from './FeatureServices.ts'
+import { ModuleRegistry } from './ModuleRegistry.ts'
+import { CommandStack } from './CommandStack.ts'
+import { SelectionModel } from './SelectionModel.ts'
+import { ToolState } from './ToolState.ts'
+import { createLogger } from '@/shared/utils/logger.ts'
+
+const log = createLogger('FeatureHost')
+
+export class FeatureHost {
+  private readonly _registry: ModuleRegistry
+  private _services: FeatureServices | null = null
+
+  private readonly _engine: Engine
+
+  constructor(engine: Engine) {
+    this._engine = engine
+    this._registry = new ModuleRegistry(engine.eventBus)
+  }
+
+  use(module: IModule): this {
+    this._registry.register(module)
+    return this
+  }
+
+  async mount(): Promise<void> {
+    const services = this._createServices()
+    this._services = services
+
+    for (const module of this._registry.getAllModules()) {
+      await this._registry.install(module.id, services)
+      await this._registry.activate(module.id)
+    }
+
+    log.info('FeatureHost mounted')
+  }
+
+  async activate(...moduleIds: string[]): Promise<void> {
+    for (const id of moduleIds) {
+      await this._registry.activate(id)
+    }
+  }
+
+  async deactivate(...moduleIds: string[]): Promise<void> {
+    for (const id of moduleIds) {
+      await this._registry.deactivate(id)
+    }
+  }
+
+  get services(): FeatureServices | null {
+    return this._services
+  }
+
+  async dispose(): Promise<void> {
+    await this._registry.disposeAll()
+    this._services = null
+    log.info('FeatureHost disposed')
+  }
+
+  private _createServices(): FeatureServices {
+    const engine = this._engine
+
+    if (!engine.renderer) {
+      throw new Error('Renderer must be set before mounting FeatureHost')
+    }
+
+    return {
+      renderer: engine.renderer,
+      physics: engine.physics,
+      sceneGraph: engine.sceneGraph,
+      eventBus: engine.eventBus,
+      input: engine.input,
+      assets: engine.assets,
+      commandStack: new CommandStack(engine.eventBus),
+      selection: new SelectionModel(engine.eventBus),
+      toolState: new ToolState(engine.eventBus),
+    }
+  }
+}
