@@ -1,13 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Engine } from '@/engine/Engine.ts'
 import { ThreeRenderer } from '@/engine/renderer/ThreeRenderer.ts'
+import type { RenderLoop } from '@/engine/renderer/RenderLoop.ts'
 import { FeatureHost } from '@/features/core/FeatureHost.ts'
 import { SceneModule } from '@/features/modules/scene/SceneModule.ts'
+import { Shell } from './ui/Shell.tsx'
+import { Toolbar } from './ui/Toolbar.tsx'
+import { Viewport } from './ui/Viewport.tsx'
+import { StatusBar } from './ui/StatusBar.tsx'
 
 export default function EditorApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const engineRef = useRef<Engine | null>(null)
-  const featureHostRef = useRef<FeatureHost | null>(null)
+  const [engine, setEngine] = useState<Engine | null>(null)
+  const [renderLoop, setRenderLoop] = useState<RenderLoop | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -15,48 +20,38 @@ export default function EditorApp() {
 
     let aborted = false
 
+    const eng = new Engine({ canvas })
+    const renderer = new ThreeRenderer()
+    renderer.initialize(canvas)
+    eng.setRenderer(renderer)
+
+    const featureHost = new FeatureHost(eng)
+    featureHost.use(new SceneModule())
+
+    setEngine(eng)
+    setRenderLoop(renderer.renderLoop)
+
     const bootstrap = async () => {
-      const engine = new Engine({ canvas })
-      engineRef.current = engine
-
-      const renderer = new ThreeRenderer()
-      renderer.initialize(canvas)
-      engine.setRenderer(renderer)
-
-      const featureHost = new FeatureHost(engine)
-      featureHostRef.current = featureHost
-
-      featureHost.use(new SceneModule())
-
       await featureHost.mount()
       if (aborted) return
-
-      engine.start()
+      eng.start()
     }
-
-    const onResize = () => {
-      if (canvasRef.current) {
-        engineRef.current?.resize(canvasRef.current.clientWidth, canvasRef.current.clientHeight)
-      }
-    }
-    window.addEventListener('resize', onResize)
-
     bootstrap()
 
     return () => {
       aborted = true
-      window.removeEventListener('resize', onResize)
-      void featureHostRef.current?.dispose()
-      featureHostRef.current = null
-      engineRef.current?.dispose()
-      engineRef.current = null
+      void featureHost.dispose()
+      eng.dispose()
+      setEngine(null)
+      setRenderLoop(null)
     }
   }, [])
 
   return (
-    <canvas
-      ref={canvasRef}
-      style={{ width: '100%', height: '100%', display: 'block' }}
-    />
+    <Shell>
+      <Toolbar />
+      <Viewport canvasRef={canvasRef} engine={engine} />
+      <StatusBar renderLoop={renderLoop} />
+    </Shell>
   )
 }
