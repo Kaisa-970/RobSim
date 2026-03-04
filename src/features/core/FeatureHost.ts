@@ -1,5 +1,5 @@
 import type { Engine } from '@/engine/Engine.ts'
-import type { IModule } from './IModule.ts'
+import type { IModule, ModuleContributions } from './IModule.ts'
 import type { FeatureServices } from './FeatureServices.ts'
 import { ModuleRegistry, ModuleStatus } from './ModuleRegistry.ts'
 import { CommandStack } from './CommandStack.ts'
@@ -62,6 +62,30 @@ export class FeatureHost {
 
   get services(): FeatureServices | null {
     return this._services
+  }
+
+  /** 收集所有活跃模块的贡献点，合并为一个 ModuleContributions。 */
+  getActiveContributions(): ModuleContributions {
+    const result: Required<ModuleContributions> = {
+      toolbarItems: [],
+      panels: [],
+      shortcuts: [],
+      menuItems: [],
+      statusBarItems: [],
+    }
+
+    for (const module of this._registry.getActiveModules()) {
+      const contrib = module.getContributions?.()
+      if (!contrib) continue
+      if (contrib.toolbarItems) result.toolbarItems.push(...contrib.toolbarItems)
+      if (contrib.panels) result.panels.push(...contrib.panels)
+      if (contrib.shortcuts) result.shortcuts.push(...contrib.shortcuts)
+      if (contrib.menuItems) result.menuItems.push(...contrib.menuItems)
+      if (contrib.statusBarItems) result.statusBarItems.push(...contrib.statusBarItems)
+    }
+
+    result.toolbarItems.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    return result
   }
 
   async dispose(): Promise<void> {

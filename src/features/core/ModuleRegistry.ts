@@ -117,6 +117,12 @@ export class ModuleRegistry {
     return Array.from(this._modules.values()).map(e => e.module)
   }
 
+  getActiveModules(): IModule[] {
+    return Array.from(this._modules.values())
+      .filter(e => e.status === ModuleStatus.ACTIVE)
+      .map(e => e.module)
+  }
+
   async disposeAll(): Promise<void> {
     for (const [id, entry] of this._modules) {
       if (entry.status !== ModuleStatus.DISPOSED) {

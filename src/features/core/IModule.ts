@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { FeatureServices } from './FeatureServices.ts'
 
 export interface ToolbarItem {
@@ -12,7 +13,7 @@ export interface PanelItem {
   id: string
   label: string
   position: 'left' | 'right' | 'bottom'
-  render: () => HTMLElement | null
+  render: () => ReactNode
 }
 
 export interface ShortcutItem {
@@ -30,7 +31,7 @@ export interface MenuItem {
 
 export interface StatusBarItem {
   id: string
-  render: () => HTMLElement | null
+  render: () => ReactNode
   position: 'left' | 'right'
 }
 

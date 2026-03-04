@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RenderLoop } from '@/engine/renderer/RenderLoop.ts'
+import type { StatusBarItem } from '@/features/core/IModule.ts'
 
 const styles = {
   bar: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     height: '24px',
     minHeight: '24px',
     padding: '0 12px',
@@ -14,9 +14,25 @@ const styles = {
     fontSize: '12px',
     gap: '16px',
   },
+  left: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    flex: 1,
+  },
+  right: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
 }
 
-export function StatusBar({ renderLoop }: { renderLoop: RenderLoop | null }) {
+interface StatusBarProps {
+  renderLoop: RenderLoop | null
+  items?: StatusBarItem[]
+}
+
+export function StatusBar({ renderLoop, items = [] }: StatusBarProps) {
   const [fps, setFps] = useState(0)
   const framesRef = useRef(0)
   const lastTimeRef = useRef(performance.now())
@@ -38,9 +54,22 @@ export function StatusBar({ renderLoop }: { renderLoop: RenderLoop | null }) {
     return () => disposable.dispose()
   }, [renderLoop])
 
+  const leftItems = items.filter((i) => i.position === 'left')
+  const rightItems = items.filter((i) => i.position === 'right')
+
   return (
     <div style={styles.bar}>
-      <span>{fps} FPS</span>
+      <div style={styles.left}>
+        {leftItems.map((item) => (
+          <span key={item.id}>{item.render()}</span>
+        ))}
+      </div>
+      <div style={styles.right}>
+        {rightItems.map((item) => (
+          <span key={item.id}>{item.render()}</span>
+        ))}
+        <span>{fps} FPS</span>
+      </div>
     </div>
   )
 }
