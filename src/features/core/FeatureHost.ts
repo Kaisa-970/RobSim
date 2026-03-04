@@ -12,6 +12,7 @@ const log = createLogger('FeatureHost')
 export class FeatureHost {
   private readonly _registry: ModuleRegistry
   private _services: FeatureServices | null = null
+  private _disposed = false
 
   private readonly _engine: Engine
 
@@ -26,11 +27,15 @@ export class FeatureHost {
   }
 
   async mount(): Promise<void> {
+    if (this._disposed) return
+
     const services = this._createServices()
     this._services = services
 
     for (const module of this._registry.getAllModules()) {
+      if (this._disposed) return
       await this._registry.install(module.id, services)
+      if (this._disposed) return
       if (this._registry.getStatus(module.id) === ModuleStatus.INSTALLED) {
         await this._registry.activate(module.id)
       } else {
@@ -38,7 +43,9 @@ export class FeatureHost {
       }
     }
 
-    log.info('FeatureHost mounted')
+    if (!this._disposed) {
+      log.info('FeatureHost mounted')
+    }
   }
 
   async activate(...moduleIds: string[]): Promise<void> {
@@ -58,6 +65,7 @@ export class FeatureHost {
   }
 
   async dispose(): Promise<void> {
+    this._disposed = true
     await this._registry.disposeAll()
     this._services = null
     log.info('FeatureHost disposed')

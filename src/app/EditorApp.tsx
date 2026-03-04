@@ -1,65 +1,55 @@
 import { useEffect, useRef } from 'react'
 import { Engine } from '@/engine/Engine.ts'
 import { ThreeRenderer } from '@/engine/renderer/ThreeRenderer.ts'
-import { SceneNode } from '@/engine/scene/SceneNode.ts'
-import { SplatComponent } from '@/engine/renderer/components/SplatComponent.ts'
-import { MeshComponent, MeshType, PrimitiveShape } from '@/engine/renderer/components/MeshComponent.ts'
+import { FeatureHost } from '@/features/core/FeatureHost.ts'
+import { SceneModule } from '@/features/modules/scene/SceneModule.ts'
 
 export default function EditorApp() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const engineRef = useRef<Engine | null>(null)
+  const featureHostRef = useRef<FeatureHost | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const engine = new Engine({ canvas })
+    let aborted = false
 
-    const renderer = new ThreeRenderer()
-    renderer.initialize(canvas)
-    engine.setRenderer(renderer)
+    const bootstrap = async () => {
+      const engine = new Engine({ canvas })
+      engineRef.current = engine
 
-    engine.start()
+      const renderer = new ThreeRenderer()
+      renderer.initialize(canvas)
+      engine.setRenderer(renderer)
 
-    // 3DGS 工厂场景
-    const factory = new SceneNode('factory')
-      .addComponent(new SplatComponent({ url: '/assets/point_cloud.ply' }))
-    engine.sceneGraph.addNode(factory)
+      const featureHost = new FeatureHost(engine)
+      featureHostRef.current = featureHost
 
-    // 测试立方体
-    const cube = new SceneNode('cube')
-      .addComponent(new MeshComponent({
-        meshType: MeshType.PRIMITIVE,
-        primitive: { shape: PrimitiveShape.BOX, color: 0x4a9eff },
-      }))
-    cube.transform.position = { x: 0, y: 0.5, z: 0 }
-    engine.sceneGraph.addNode(cube)
+      featureHost.use(new SceneModule())
 
-    // 测试球体
-    const sphere = new SceneNode('sphere')
-      .addComponent(new MeshComponent({
-        meshType: MeshType.PRIMITIVE,
-        primitive: { shape: PrimitiveShape.SPHERE, color: 0xff6b6b, radius: 0.4 },
-      }))
-    sphere.transform.position = { x: 2, y: 0.4, z: 1 }
-    engine.sceneGraph.addNode(sphere, cube)
+      await featureHost.mount()
+      if (aborted) return
 
-    // GLB 模型测试（公开测试资源）
-    const robot = new SceneNode('robot')
-      .addComponent(new MeshComponent({
-        meshType: MeshType.GLTF,
-        url: 'https://threejs.org/examples/models/gltf/RobotExpressive/RobotExpressive.glb',
-      }))
-    robot.transform.position = { x: -2, y: 0, z: 0 }
-    engine.sceneGraph.addNode(robot)
+      engine.start()
+    }
 
     const onResize = () => {
-      engine.resize(canvas.clientWidth, canvas.clientHeight)
+      if (canvasRef.current) {
+        engineRef.current?.resize(canvasRef.current.clientWidth, canvasRef.current.clientHeight)
+      }
     }
     window.addEventListener('resize', onResize)
 
+    bootstrap()
+
     return () => {
+      aborted = true
       window.removeEventListener('resize', onResize)
-      engine.dispose()
+      void featureHostRef.current?.dispose()
+      featureHostRef.current = null
+      engineRef.current?.dispose()
+      engineRef.current = null
     }
   }, [])
 
