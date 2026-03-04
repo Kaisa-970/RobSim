@@ -3,11 +3,8 @@ import type { IEventBus } from '@/engine/scene/EventBus.ts'
 import type { SceneNode } from '@/engine/scene/SceneNode.ts'
 import { SceneEvents } from '@/shared/types/EventTypes.ts'
 import { DisposableStore } from '@/shared/utils/disposable.ts'
-import { ComponentType } from '@/engine/scene/IComponent.ts'
-import type { IComponentAdapter } from './adapters/IComponentAdapter.ts'
+import type { ComponentAdapterRegistry } from './adapters/ComponentAdapterRegistry.ts'
 import { disposeObject3D } from './adapters/IComponentAdapter.ts'
-import { MeshComponentAdapter } from './adapters/MeshComponentAdapter.ts'
-import { SplatComponentAdapter } from './adapters/SplatComponentAdapter.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
 
 const log = createLogger('ThreeSceneAdapter')
@@ -15,24 +12,21 @@ const log = createLogger('ThreeSceneAdapter')
 /**
  * SceneGraph → THREE.Scene 的桥接层。
  *
- * 监听 SceneGraph 事件，通过组件适配器注册表将 SceneNode 上的 Component
- * 自动转换为对应的 THREE.Object3D，维护 nodeId → Object3D 的映射。
+ * 监听 SceneGraph 事件，通过外部注入的 ComponentAdapterRegistry 将 SceneNode 上的
+ * Component 自动转换为对应的 THREE.Object3D，维护 nodeId → Object3D 的映射。
  *
- * 新增组件类型只需实现 IComponentAdapter 并调用 registerAdapter 注册，
- * 无需修改此类的核心逻辑。
+ * 本类不持有也不管理适配器注册，所有注册由 Composition Root 通过 Registry 完成。
  */
 export class ThreeSceneAdapter {
   private readonly _threeScene: THREE.Scene
+  private readonly _registry: ComponentAdapterRegistry
   private readonly _objectMap = new Map<string, THREE.Object3D>()
   private readonly _nodeAdapterTypes = new Map<string, string>()
-  private readonly _adapters = new Map<string, IComponentAdapter>()
   private readonly _disposables = new DisposableStore()
 
-  constructor(threeScene: THREE.Scene, eventBus: IEventBus) {
+  constructor(threeScene: THREE.Scene, eventBus: IEventBus, registry: ComponentAdapterRegistry) {
     this._threeScene = threeScene
-
-    this.registerAdapter(ComponentType.MESH, new MeshComponentAdapter())
-    this.registerAdapter(ComponentType.SPLAT, new SplatComponentAdapter())
+    this._registry = registry
 
     this._disposables.add(
       eventBus.on(SceneEvents.NODE_ADDED, (e) => this._onNodeAdded(e.node))
@@ -45,11 +39,6 @@ export class ThreeSceneAdapter {
     )
   }
 
-  /** 注册组件渲染适配器。同一 componentType 重复注册会覆盖。 */
-  registerAdapter(componentType: string, adapter: IComponentAdapter): void {
-    this._adapters.set(componentType, adapter)
-  }
-
   getObject3D(nodeId: string): THREE.Object3D | undefined {
     return this._objectMap.get(nodeId)
   }
@@ -58,7 +47,7 @@ export class ThreeSceneAdapter {
     if (node.id === '__root__') return
 
     for (const [type, component] of node.components) {
-      const adapter = this._adapters.get(type)
+      const adapter = this._registry.get(type)
       if (adapter) {
         const obj = adapter.create(component, node, (nodeId, newObj) => {
           this._replaceObject(nodeId, newObj, node)
@@ -84,7 +73,7 @@ export class ThreeSceneAdapter {
     }
 
     const adapterType = this._nodeAdapterTypes.get(nodeId)
-    const adapter = adapterType ? this._adapters.get(adapterType) : undefined
+    const adapter = adapterType ? this._registry.get(adapterType) : undefined
     if (adapter) {
       adapter.dispose(oldObj)
     } else {
@@ -102,7 +91,7 @@ export class ThreeSceneAdapter {
     if (!obj) return
 
     const adapterType = this._nodeAdapterTypes.get(node.id)
-    const adapter = adapterType ? this._adapters.get(adapterType) : undefined
+    const adapter = adapterType ? this._registry.get(adapterType) : undefined
     if (adapter) {
       adapter.dispose(obj)
     } else {
@@ -138,7 +127,7 @@ export class ThreeSceneAdapter {
     this._disposables.dispose()
     for (const [nodeId, obj] of this._objectMap) {
       const adapterType = this._nodeAdapterTypes.get(nodeId)
-      const adapter = adapterType ? this._adapters.get(adapterType) : undefined
+      const adapter = adapterType ? this._registry.get(adapterType) : undefined
       if (adapter) {
         adapter.dispose(obj)
       } else {

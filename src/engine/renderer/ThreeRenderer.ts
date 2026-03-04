@@ -4,6 +4,7 @@ import type { IRenderer, ICameraController } from './IRenderer.ts'
 import type { IEventBus } from '@/engine/scene/EventBus.ts'
 import { ThreeCameraController } from './ThreeCameraController.ts'
 import { ThreeSceneAdapter } from './ThreeSceneAdapter.ts'
+import type { ComponentAdapterRegistry } from './adapters/ComponentAdapterRegistry.ts'
 import { RenderLoop } from './RenderLoop.ts'
 import { createLogger } from '@/shared/utils/logger.ts'
 
@@ -15,11 +16,13 @@ export class ThreeRenderer implements IRenderer {
   private _spark!: SparkRenderer
   private _cameraController!: ThreeCameraController
   private _sceneAdapter: ThreeSceneAdapter | null = null
+  private readonly _adapterRegistry: ComponentAdapterRegistry
   private _renderLoop: RenderLoop
 
   readonly scene = new THREE.Scene()
 
-  constructor() {
+  constructor(adapterRegistry: ComponentAdapterRegistry) {
+    this._adapterRegistry = adapterRegistry
     this._renderLoop = new RenderLoop()
   }
 
@@ -58,7 +61,7 @@ export class ThreeRenderer implements IRenderer {
 
   connectSceneGraph(eventBus: IEventBus): void {
     this._sceneAdapter?.dispose()
-    this._sceneAdapter = new ThreeSceneAdapter(this.scene, eventBus)
+    this._sceneAdapter = new ThreeSceneAdapter(this.scene, eventBus, this._adapterRegistry)
     log.info('SceneGraph connected')
   }
 
